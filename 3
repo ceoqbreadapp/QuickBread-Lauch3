@@ -1,0 +1,300 @@
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { CalendarClock, Mail, Sparkles, Send, CheckCircle2, Loader2, Instagram, Twitter, ArrowRight, Shield, Bell, MonitorSmartphone } from "lucide-react";
+import { motion } from "framer-motion";
+
+// If your project uses shadcn/ui, these imports will resolve.
+// If not, replace with your own UI components or basic HTML elements.
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+
+/**
+ * QUICKBREAD LAUNCH COUNTDOWN PAGE
+ * -------------------------------------------------------
+ * How to use:
+ * 1) Set the LAUNCH_DATE below.
+ * 2) Wire up handleJoinWaitlist to your provider (Formspree/Mailchimp/ConvertKit/Beehiiv/SupaBase).
+ * 3) Drop <QuickbreadLaunchCountdown /> into any route or export as default page.
+ * 4) Tailwind is expected. Brand palette: black #0b0d10, neon green #00FF84.
+ */
+
+const LAUNCH_DATE = "2025-10-15T18:00:00-05:00"; // America/Chicago (CDT)
+
+const brand = {
+  bg: "#0b0d10",
+  fg: "#e5f7ee",
+  neon: "#00FF84",
+  card: "#0f1318",
+  ring: "#1f2a2e",
+};
+
+function useCountdown(targetISO: string) {
+  const target = useMemo(() => new Date(targetISO).getTime(), [targetISO]);
+  const [now, setNow] = useState(Date.now());
+
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
+
+  const diff = Math.max(0, target - now);
+  const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+  const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
+  const minutes = Math.floor((diff / (1000 * 60)) % 60);
+  const seconds = Math.floor((diff / 1000) % 60);
+
+  return { diff, days, hours, minutes, seconds };
+}
+
+function Stat({ value, label }: { value: string | number; label: string }) {
+  return (
+    <div className="flex flex-col items-center">
+      <div className="text-4xl md:text-5xl font-extrabold tracking-tight" style={{ color: brand.neon }}>
+        {value}
+      </div>
+      <div className="text-xs uppercase tracking-widest text-zinc-400 mt-1">{label}</div>
+    </div>
+  );
+}
+
+function Pill({ children }: { children: React.ReactNode }) {
+  return (
+    <span className="inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs"
+      style={{ borderColor: brand.ring, background: "rgba(255,255,255,0.02)", color: brand.fg }}>
+      {children}
+    </span>
+  );
+}
+
+export default function QuickbreadLaunchCountdown() {
+  const { days, hours, minutes, seconds, diff } = useCountdown(LAUNCH_DATE);
+  const [email, setEmail] = useState("");
+  const [agree, setAgree] = useState(true);
+  const [loading, setLoading] = useState(false);
+  const [joined, setJoined] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const emailRef = useRef<HTMLInputElement>(null);
+
+  async function handleJoinWaitlist(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+
+    // Basic email validation
+    const ok = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+    if (!ok) {
+      setError("Please enter a valid email.");
+      emailRef.current?.focus();
+      return;
+    }
+    if (!agree) {
+      setError("Please accept updates to join the list.");
+      return;
+    }
+
+    try {
+      setLoading(true);
+
+      // --- INTEGRATE HERE ---
+      const resp = await fetch("https://formspree.io/f/mgvlbawr", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email,
+          source: "quickbread-countdown",
+          agreedToUpdates: agree,
+          ts: new Date().toISOString(),
+        }),
+      });
+      if (!resp.ok) {
+        throw new Error("Form submission failed");
+      }
+
+      localStorage.setItem("qb_waitlist", email);
+      setJoined(true);
+    } catch (err) {
+      setError("Something went wrong. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    const saved = localStorage.getItem("qb_waitlist");
+    if (saved) setJoined(true);
+  }, []);
+
+  return (
+    <div className="min-h-screen w-full" style={{ background: `radial-gradient(1200px 800px at 70% -10%, rgba(0,255,132,0.12), transparent 60%), ${brand.bg}` }}>
+      <div className="relative">
+        {/* Neon aura */}
+        <div className="pointer-events-none absolute inset-0" aria-hidden>
+          <div className="absolute -top-40 left-1/2 -translate-x-1/2 h-80 w-80 rounded-full blur-3xl" style={{ background: `${brand.neon}22` }} />
+        </div>
+
+        {/* Nav */}
+        <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-6">
+          <div className="flex items-center gap-3">
+            <div className="h-9 w-9 rounded-xl" style={{ background: brand.neon }} />
+            <span className="text-lg font-semibold tracking-tight" style={{ color: brand.fg }}>Quickbread</span>
+          </div>
+          <div className="flex items-center gap-3">
+            <Pill><Bell size={14} /> Updates</Pill>
+            <Pill><MonitorSmartphone size={14} /> Instant payouts</Pill>
+          </div>
+        </header>
+
+        {/* Hero */}
+        <main className="mx-auto grid w-full max-w-6xl grid-cols-1 gap-8 px-6 pb-20 pt-6 md:grid-cols-2 md:gap-10">
+          <motion.section
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5 }}
+            className="flex flex-col justify-center"
+          >
+            <div className="mb-3 inline-flex items-center gap-2">
+              <CalendarClock size={18} style={{ color: brand.neon }} />
+              <span className="text-sm tracking-wide text-zinc-400">Launch countdown</span>
+            </div>
+
+            <h1 className="text-4xl font-black leading-tight tracking-tight md:text-5xl" style={{ color: brand.fg }}>
+              Instant payouts. Real competition. <span style={{ color: brand.neon }}>Quickbread</span> is almost here.
+            </h1>
+
+            <p className="mt-4 max-w-xl text-zinc-400">
+              Be first in line for early access, tournaments, and creator perks. Join the waitlist and we’ll DM you the moment we go live.
+            </p>
+
+            {/* Countdown */}
+            <div className="mt-6 flex items-center gap-6">
+              <Stat value={days} label="Days" />
+              <div className="h-10 w-px bg-zinc-800" />
+              <Stat value={hours.toString().padStart(2, "0") } label="Hours" />
+              <div className="h-10 w-px bg-zinc-800" />
+              <Stat value={minutes.toString().padStart(2, "0") } label="Minutes" />
+              <div className="h-10 w-px bg-zinc-800" />
+              <Stat value={seconds.toString().padStart(2, "0") } label="Seconds" />
+            </div>
+
+            {/* Social proof */}
+            <div className="mt-6 text-sm text-zinc-400">
+              <span className="rounded-full bg-zinc-900/40 px-2 py-1">Founders Club</span>
+              <span className="ml-2">Get perks if you join before launch.</span>
+            </div>
+          </motion.section>
+
+          {/* Waitlist Card */}
+          <motion.section
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, delay: 0.05 }}
+          >
+            <Card className="border" style={{ background: brand.card, borderColor: brand.ring }}>
+              <CardContent className="p-6">
+                {!joined ? (
+                  <form onSubmit={handleJoinWaitlist} className="space-y-4">
+                    <div className="flex items-center gap-2 text-sm text-zinc-300">
+                      <Sparkles size={16} style={{ color: brand.neon }} />
+                      Early access waitlist
+                    </div>
+                    <div>
+                      <label className="mb-2 block text-sm text-zinc-400">Email address</label>
+                      <Input
+                        ref={emailRef}
+                        type="email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        required
+                        className="h-12 border px-4 text-base"
+                        style={{ background: "#0b0f14", borderColor: brand.ring, color: brand.fg }}
+                        placeholder="you@example.com"
+                      />
+                    </div>
+
+                    <label className="flex cursor-pointer select-none items-start gap-3 text-sm text-zinc-400">
+                      <input
+                        type="checkbox"
+                        checked={agree}
+                        onChange={(e) => setAgree(e.target.checked)}
+                        className="mt-1"
+                      />
+                      I want product updates, early access invites, and launch perks.
+                    </label>
+
+                    {error && (
+                      <div className="rounded-md border px-3 py-2 text-sm" style={{ borderColor: "#3a2528", background: "#1a1213", color: "#ff7a7a" }}>
+                        {error}
+                      </div>
+                    )}
+
+                    <Button type="submit" className="h-12 w-full gap-2 text-base font-semibold"
+                      style={{ background: brand.neon, color: "#00160a" }} disabled={loading}>
+                      {loading ? <Loader2 className="animate-spin" size={18} /> : <Send size={18} />}
+                      Join the waitlist
+                    </Button>
+
+                    <div className="flex items-center gap-2 text-xs text-zinc-500">
+                      <Shield size={14} /> We never sell your data. Unsubscribe anytime.
+                    </div>
+                  </form>
+                ) : (
+                  <div className="space-y-4">
+                    <div className="flex items-center gap-2 text-sm text-zinc-300">
+                      <CheckCircle2 size={18} style={{ color: brand.neon }} />
+                      You’re on the list!
+                    </div>
+                    <p className="text-zinc-400">
+                      We’ll email you with early access, tournament invites, and creator perks. Meanwhile, follow and tag us to unlock Founders Club bonuses.
+                    </p>
+                    <div className="flex items-center gap-3">
+                      <Button asChild variant="outline" className="gap-2" style={{ borderColor: brand.ring, color: brand.fg }}>
+                        <a href="#" aria-label="Instagram"><Instagram size={16} /> Instagram</a>
+                      </Button>
+                      <Button asChild variant="outline" className="gap-2" style={{ borderColor: brand.ring, color: brand.fg }}>
+                        <a href="#" aria-label="Twitter / X"><Twitter size={16} /> X / Twitter</a>
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </motion.section>
+        </main>
+
+        {/* Update ticker */}
+        <section className="mx-auto w-full max-w-6xl px-6 pb-16">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            {[{ title: "Dev sprint 3 complete", body: "Instant payout flow wired. Testing begins this week.", date: "Sept 12" }, { title: "Creator pilot full", body: "First 50 streamers locked in. DM for waitlist.", date: "Sept 10" }, { title: "Compliance pass", body: "Risk checks integrated and verified in sandbox.", date: "Sept 7" }].map((u, i) => (
+              <Card key={i} className="border" style={{ background: brand.card, borderColor: brand.ring }}>
+                <CardContent className="p-4">
+                  <div className="flex items-center justify-between text-xs uppercase tracking-wider text-zinc-500">
+                    <span>{u.date}</span>
+                    <span className="inline-flex items-center gap-1" style={{ color: brand.neon }}>
+                      <span className="h-1.5 w-1.5 rounded-full" style={{ background: brand.neon }} />
+                      Update
+                    </span>
+                  </div>
+                  <h3 className="mt-2 text-base font-semibold" style={{ color: brand.fg }}>{u.title}</h3>
+                  <p className="mt-1 text-sm text-zinc-400">{u.body}</p>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </section>
+
+        {/* Footer */}
+        <footer className="mx-auto w-full max-w-6xl px-6 pb-10">
+          <div className="flex flex-col items-center justify-between gap-4 border-t pt-6 md:flex-row" style={{ borderColor: brand.ring }}>
+            <div className="text-sm text-zinc-500">© {new Date().getFullYear()} Quickbread LLC. All rights reserved.</div>
+            <div className="flex items-center gap-4 text-sm">
+              <a href="#" className="text-zinc-400 hover:underline">Privacy</a>
+              <a href="#" className="text-zinc-400 hover:underline">Terms</a>
+              <a href="#" className="inline-flex items-center gap-1 hover:underline" style={{ color: brand.neon }}>
+                Get updates <ArrowRight size={14} />
+              </a>
+            </div>
+          </div>
+        </footer>
+      </div>
+    </div>
+  );
+}
